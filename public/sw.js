@@ -1,6 +1,6 @@
 // Service Worker — Raspadora Brasília PWA
 // HTML/navegação: network-first (deploy aparece na hora). Dados da API NUNCA são cacheados.
-const CACHE = 'raspadora-v281';
+const CACHE = 'raspadora-v282';
 const ASSETS = [
   '/manifest.json',
   '/icons/icon-192.png',

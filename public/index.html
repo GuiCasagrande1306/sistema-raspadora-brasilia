@@ -1170,7 +1170,7 @@
           </div>
         </form>
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v281</b></span>
+          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v282</b></span>
           <button type="button" class="btn-ghost" id="btn-forcar-update" style="font-size:12px;padding:5px 12px">↻ Atualizar agora</button>
         </div>
       </div>
@@ -2127,7 +2127,10 @@
         </div>
         <div class="field"><label>Endereço</label><input name="endereco" placeholder="Endereço da obra / cliente"></div>
         <div class="grid2">
+          <div class="field"><label>Data que chegou o lead</label><input name="data_entrada" type="date"></div>
           <div class="field"><label>Data de início</label><input name="data_inicio" type="date"></div>
+        </div>
+        <div class="grid2">
           <div class="field"><label>Situação de pagamento</label>
             <select name="situacao_pagamento"><option value="PENDENTE">Pendente</option><option value="CONCLUIDO">Concluído</option></select></div>
         </div>
@@ -3899,6 +3902,9 @@
     const f=document.getElementById('form-lead');f.reset();
     document.getElementById('lead-titulo').textContent=l?'Editar Lead':'Novo Lead';
     document.getElementById('lead-id').value=l?l.id:'';
+    // data de entrada = criado_em no fuso de Brasília (novo lead: hoje)
+    f.data_entrada.value=l&&l.criado_em?new Date(l.criado_em).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}):isoHoje();
+    f.data_entrada.dataset.orig=l?f.data_entrada.value:'';   // na edição só manda se a data mudar (não mexe na hora original)
     if(l){f.nome.value=l.nome||'';f.telefone.value=l.telefone||'';f.origem.value=l.origem||'';f.servico.value=l.servico||'';f.responsavel.value=l.responsavel||'';f.endereco.value=l.endereco||'';f.data_inicio.value=l.data_inicio||'';f.situacao_pagamento.value=l.situacao_pagamento||'PENDENTE';f.status.value=l.status||'MARCAR_VISITA';f.observacao.value=l.observacao||'';}
     openModal('ov-lead');
   }
@@ -3908,7 +3914,7 @@
   document.getElementById('leads-origem-f').addEventListener('change',e=>{leadOrigemFiltro=e.target.value;renderLeads();});
   document.getElementById('form-lead').addEventListener('submit',async e=>{
     e.preventDefault();const f=e.target;const id=document.getElementById('lead-id').value;
-    const payload={nome:f.nome.value,telefone:f.telefone.value||null,origem:f.origem.value||null,servico:f.servico.value||null,responsavel:f.responsavel.value||null,endereco:f.endereco.value||null,data_inicio:f.data_inicio.value||null,situacao_pagamento:f.situacao_pagamento.value,status:f.status.value,observacao:f.observacao.value||null};
+    const payload={nome:f.nome.value,telefone:f.telefone.value||null,origem:f.origem.value||null,servico:f.servico.value||null,responsavel:f.responsavel.value||null,endereco:f.endereco.value||null,data_inicio:f.data_inicio.value||null,data_entrada:(!id||f.data_entrada.value!==f.data_entrada.dataset.orig)?(f.data_entrada.value||null):undefined,situacao_pagamento:f.situacao_pagamento.value,status:f.status.value,observacao:f.observacao.value||null};
     try{
       let resp=null;
       if(id)resp=await api('/api/leads/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});

@@ -449,6 +449,8 @@ app.get('/api/leads', async (req, res, next) => {
   try { res.json(await db.listLeads({ origem: req.query.origem, status: req.query.status })); }
   catch (e) { next(e); }
 });
+// "Data que chegou o lead" (AAAA-MM-DD) vira criado_em ao meio-dia de Brasília (não pula de dia por fuso)
+const leadCriadoEm = d => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d + 'T12:00:00-03:00' : null);
 app.post('/api/leads', async (req, res, next) => {
   try {
     const { nome, origem } = req.body;
@@ -461,6 +463,7 @@ app.post('/api/leads', async (req, res, next) => {
       situacao_pagamento: LEAD_PAGTO.includes(req.body.situacao_pagamento) ? req.body.situacao_pagamento : 'PENDENTE',
       observacao: req.body.observacao || null,
       status: LEAD_STATUS.includes(req.body.status) ? req.body.status : 'MARCAR_VISITA',
+      ...(leadCriadoEm(req.body.data_entrada) ? { criado_em: leadCriadoEm(req.body.data_entrada) } : {}),
     }));
   } catch (e) { next(e); }
 });
@@ -468,6 +471,7 @@ app.patch('/api/leads/:id', async (req, res, next) => {
   try {
     const patch = {};
     for (const k of ['nome', 'telefone', 'servico', 'observacao', 'responsavel', 'endereco', 'data_inicio']) if (req.body[k] !== undefined) patch[k] = req.body[k];
+    if (leadCriadoEm(req.body.data_entrada)) patch.criado_em = leadCriadoEm(req.body.data_entrada);
     if (req.body.origem !== undefined) {
       if (req.body.origem && !LEAD_ORIGENS.includes(req.body.origem)) return res.status(400).json({ erro: 'origem inválida' });
       patch.origem = req.body.origem;
