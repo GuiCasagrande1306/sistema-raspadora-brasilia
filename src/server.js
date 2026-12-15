@@ -1707,15 +1707,29 @@ app.get('/api/fluxo-caixa/relatorio-mensal', async (req, res, next) => {
     const base = await saldoPrincipalCentavos();
     r.saldo_atual = base || 0;
     r.saldo_projetado = (base || 0) + (r.entrada_prevista || 0) - (r.saida_prevista || 0);
-    // saldo no INÍCIO do período = saldo anterior do extrato Sicoob (Conta Principal) no 1º dia; fim = início + entrou − saiu
-    // (o mês não "zera": começa com o que sobrou/faltou do mês anterior — pedido da Maressa 15/12)
+    // saldo no INÍCIO do período = saldo de HOJE (Sicoob, ao vivo) − tudo que o extrato movimentou de `desde` até hoje.
+    // (o campo saldoAnterior do extrato não é o saldo do dia anterior: veio −60.000 redondo em nov/26, real era −29.121,97)
+    // fim = início + entrou − saiu do sistema. O mês não "zera" — pedido da Maressa 15/12.
     try {
-      const [ya, ma, da] = desde.split('-').map(Number);
-      const diaF = ate.slice(0, 7) === desde.slice(0, 7) ? Number(ate.slice(8)) : Number(ultimoDia(ya, ma).slice(8));
-      const ext = await sicoobExtrato('principal', { mes: ma, ano: ya, diaInicial: da, diaFinal: diaF });
-      if (ext && ext.saldoAnterior != null && ext.saldoAnterior !== '' && Number.isFinite(Number(ext.saldoAnterior))) {
-        r.saldo_inicial = Math.round(Number(ext.saldoAnterior) * 100);
+      const hojeISO = /^\d{4}-\d{2}-\d{2}$/.test(req.query.hoje || '') ? req.query.hoje : new Date().toISOString().slice(0, 10);
+      if (desde <= hojeISO && r.saldo_atual != null) {
+        let liquido = 0, nTx = 0;
+        let [y, m] = desde.split('-').map(Number);
+        const [yh, mh, dh] = hojeISO.split('-').map(Number);
+        while (y < yh || (y === yh && m <= mh)) {
+          const ini = (y === Number(desde.slice(0, 4)) && m === Number(desde.slice(5, 7))) ? Number(desde.slice(8)) : 1;
+          const fim = (y === yh && m === mh) ? dh : Number(ultimoDia(y, m).slice(8));
+          const ext = await sicoobExtrato('principal', { mes: m, ano: y, diaInicial: ini, diaFinal: fim });
+          for (const t of (ext && ext.transacoes) || []) {
+            if (/^SALDO/i.test(String(t.descricao || '').trim())) continue;   // linha de saldo, não é movimento
+            const v = Math.round(Math.abs(Number(t.valor) || 0) * 100);
+            liquido += String(t.tipo || '').toUpperCase() === 'CREDITO' ? v : -v; nTx++;
+          }
+          if (++m > 12) { m = 1; y++; }
+        }
+        r.saldo_inicial = r.saldo_atual - liquido;
         r.saldo_final = r.saldo_inicial + (r.total_entradas || 0) - (r.total_saidas_pagas || 0);
+        r.saldo_inicial_conferencia = { saldo_hoje: r.saldo_atual, movimento_extrato: liquido, transacoes: nTx };
       }
     } catch (e) { console.error('saldo inicial (extrato Sicoob):', e.message); }
     res.json(r);
