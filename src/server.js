@@ -1707,6 +1707,17 @@ app.get('/api/fluxo-caixa/relatorio-mensal', async (req, res, next) => {
     const base = await saldoPrincipalCentavos();
     r.saldo_atual = base || 0;
     r.saldo_projetado = (base || 0) + (r.entrada_prevista || 0) - (r.saida_prevista || 0);
+    // saldo no INÍCIO do período = saldo anterior do extrato Sicoob (Conta Principal) no 1º dia; fim = início + entrou − saiu
+    // (o mês não "zera": começa com o que sobrou/faltou do mês anterior — pedido da Maressa 15/12)
+    try {
+      const [ya, ma, da] = desde.split('-').map(Number);
+      const diaF = ate.slice(0, 7) === desde.slice(0, 7) ? Number(ate.slice(8)) : Number(ultimoDia(ya, ma).slice(8));
+      const ext = await sicoobExtrato('principal', { mes: ma, ano: ya, diaInicial: da, diaFinal: diaF });
+      if (ext && ext.saldoAnterior != null && ext.saldoAnterior !== '' && Number.isFinite(Number(ext.saldoAnterior))) {
+        r.saldo_inicial = Math.round(Number(ext.saldoAnterior) * 100);
+        r.saldo_final = r.saldo_inicial + (r.total_entradas || 0) - (r.total_saidas_pagas || 0);
+      }
+    } catch (e) { console.error('saldo inicial (extrato Sicoob):', e.message); }
     res.json(r);
   } catch (e) { next(e); }
 });
