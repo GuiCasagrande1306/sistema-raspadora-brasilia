@@ -1713,23 +1713,28 @@ app.get('/api/fluxo-caixa/relatorio-mensal', async (req, res, next) => {
     try {
       const hojeISO = /^\d{4}-\d{2}-\d{2}$/.test(req.query.hoje || '') ? req.query.hoje : new Date().toISOString().slice(0, 10);
       if (desde <= hojeISO && r.saldo_atual != null) {
-        let liquido = 0, nTx = 0;
+        let liquido = 0, nTx = 0; const meses = [];
         let [y, m] = desde.split('-').map(Number);
         const [yh, mh, dh] = hojeISO.split('-').map(Number);
         while (y < yh || (y === yh && m <= mh)) {
           const ini = (y === Number(desde.slice(0, 4)) && m === Number(desde.slice(5, 7))) ? Number(desde.slice(8)) : 1;
           const fim = (y === yh && m === mh) ? dh : Number(ultimoDia(y, m).slice(8));
           const ext = await sicoobExtrato('principal', { mes: m, ano: y, diaInicial: ini, diaFinal: fim });
+          let liqMes = 0, nMes = 0;
           for (const t of (ext && ext.transacoes) || []) {
             if (/^SALDO/i.test(String(t.descricao || '').trim())) continue;   // linha de saldo, não é movimento
             const v = Math.round(Math.abs(Number(t.valor) || 0) * 100);
-            liquido += String(t.tipo || '').toUpperCase() === 'CREDITO' ? v : -v; nTx++;
+            liqMes += String(t.tipo || '').toUpperCase() === 'CREDITO' ? v : -v; nMes++;
           }
+          liquido += liqMes; nTx += nMes;
+          // conferência (temporária): por mês, o que o extrato devolveu
+          meses.push({ mes: `${String(m).padStart(2, '0')}/${y}`, dias: `${ini}-${fim}`, lancamentos: nMes, liquido: liqMes,
+            saldoAnterior: ext && ext.saldoAnterior, saldoAtual: ext && ext.saldoAtual, total_bruto: ((ext && ext.transacoes) || []).length });
           if (++m > 12) { m = 1; y++; }
         }
         r.saldo_inicial = r.saldo_atual - liquido;
         r.saldo_final = r.saldo_inicial + (r.total_entradas || 0) - (r.total_saidas_pagas || 0);
-        r.saldo_inicial_conferencia = { saldo_hoje: r.saldo_atual, movimento_extrato: liquido, transacoes: nTx };
+        r.saldo_inicial_conferencia = { saldo_hoje: r.saldo_atual, movimento_extrato: liquido, transacoes: nTx, meses };
       }
     } catch (e) { console.error('saldo inicial (extrato Sicoob):', e.message); }
     res.json(r);
