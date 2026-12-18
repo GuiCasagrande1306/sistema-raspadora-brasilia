@@ -1872,7 +1872,7 @@ export const db = {
     let despesas_gerais = 0;
     for (const x of r.saidas) {
       if (!x.pago || obra[x.obra_id]) continue;   // com obra marcada → já está no custo da obra (dreObra)
-      if (x.cat === 'GILSON') U('GILSON', 'RASPAGEM', 'Equipe Gilson (sem obra marcada)').custo_total += x.valor;
+      if (x.cat === 'GILSON') U('GILSON', 'RASPAGEM', 'Pagamentos ao Gilson sem obra marcada').custo_total += x.valor;
       else despesas_gerais += x.valor;
     }
     const alocs = alR.filter(a => obra[a.obra_id]);

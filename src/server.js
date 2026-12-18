@@ -1385,7 +1385,9 @@ app.post('/api/financeiro/lancamento', async (req, res, next) => {
     const { obra_id, tipo, categoria, valor } = req.body;
     if (!tipo || !['entrada', 'saida'].includes(tipo)) return res.status(400).json({ erro: "tipo deve ser 'entrada' ou 'saida'" });
     if (!Number.isInteger(valor)) return res.status(400).json({ erro: 'valor deve ser inteiro (centavos)' });
-    res.status(201).json(await db.createLancamento({ obra_id, tipo, categoria, valor, descricao: req.body.descricao }));
+    // data do custo (AAAA-MM-DD) → created_at ao meio-dia de Brasília; sem data = agora
+    const dataOk = /^\d{4}-\d{2}-\d{2}$/.test(req.body.data || '');
+    res.status(201).json(await db.createLancamento({ obra_id, tipo, categoria, valor, descricao: req.body.descricao, ...(dataOk ? { created_at: req.body.data + 'T12:00:00-03:00' } : {}) }));
   } catch (e) { next(e); }
 });
 // Lista os lançamentos (custos/entradas) de uma obra — para editar/excluir
@@ -1403,6 +1405,7 @@ app.patch('/api/financeiro/lancamento/:id', async (req, res, next) => {
     for (const k of ['tipo', 'categoria', 'descricao']) if (req.body[k] !== undefined) patch[k] = req.body[k];
     if (patch.tipo !== undefined && !['entrada', 'saida'].includes(patch.tipo)) return res.status(400).json({ erro: "tipo inválido" });
     if (req.body.valor !== undefined) patch.valor = Math.round((Number(req.body.valor) || 0) * 100);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(req.body.data || '')) patch.created_at = req.body.data + 'T12:00:00-03:00';
     const l = await db.updateLancamento(req.params.id, patch);
     if (!l) return res.status(404).json({ erro: 'lançamento não encontrado' });
     res.json(l);

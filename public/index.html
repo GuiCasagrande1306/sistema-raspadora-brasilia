@@ -1170,7 +1170,7 @@
           </div>
         </form>
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v288</b></span>
+          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v289</b></span>
           <button type="button" class="btn-ghost" id="btn-forcar-update" style="font-size:12px;padding:5px 12px">↻ Atualizar agora</button>
         </div>
       </div>
@@ -1427,7 +1427,10 @@
             <select name="categoria" id="lanc-cat" required></select>
           </div>
         </div>
-        <div class="field"><label>Valor (R$)</label><input name="valor" type="text" inputmode="decimal" class="money-mask" required placeholder="R$ 0,00"></div>
+        <div class="grid2">
+          <div class="field"><label>Valor (R$)</label><input name="valor" type="text" inputmode="decimal" class="money-mask" required placeholder="R$ 0,00"></div>
+          <div class="field"><label>Data do custo</label><input name="data" id="lanc-data" type="date" required></div>
+        </div>
         <div class="field"><label>Descrição</label><input name="descricao" placeholder="Opcional"></div>
       </div>
       <footer><button type="button" class="btn-ghost" data-close>Cancelar</button><button type="submit" class="primary">Lançar</button></footer>
@@ -2990,7 +2993,7 @@
     // mantém a obra aberta atrás (empilha o modal de lançamento por cima) — ao salvar, volta pra obra
     const id=document.getElementById('oe-id').value;
     document.getElementById('lanc-id').value='';document.getElementById('lanc-titulo').textContent='Novo Lançamento';
-    document.getElementById('form-lanc').reset();document.getElementById('lanc-tipo').value='saida';fillCats();openModal('ov-lanc');
+    document.getElementById('form-lanc').reset();document.getElementById('lanc-data').value=isoHoje();document.getElementById('lanc-tipo').value='saida';fillCats();openModal('ov-lanc');
     const sel=document.getElementById('lanc-obra');if(sel)sel.value=id;
   });
   document.getElementById('oe-dre').addEventListener('click',()=>{const id=document.getElementById('oe-id').value;abrirDre&&abrirDre(id);});
@@ -3058,9 +3061,9 @@
     const cxHtml=cx.length?'<div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-3);margin:10px 0 2px">Do caixa (Pagamento Diário / Boletos) — '+brl(cx.reduce((s,x)=>s+(x.valor||0),0))+'</div>'+cx.map(x=>`<div style="display:flex;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:8px;padding:6px 10px;font-size:13px"><div style="flex:1;min-width:0"><b>${esc(x.descricao||'—')}</b><div style="font-size:11px;color:var(--ink-2)">${x.data?dtBR(x.data):'—'} · ${esc(x.origem)} · ${x.insumo?'Materiais':'Mão de obra'}</div></div><b class="money" style="color:var(--danger)">−${brl(x.valor||0)}</b></div>`).join(''):'';
     if(!arr.length){el.innerHTML='<div class="dv" style="color:var(--ink-3);font-size:12px">Nenhum lançamento feito na obra.</div>'+cxHtml;return;}
     el.innerHTML='<div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-3);margin:2px 0">Lançamentos</div>'+arr.map(l=>`<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px">
-        <div style="flex:1;min-width:0"><b>${esc(l.descricao||catLancLbl(l.tipo,l.categoria))}</b><div style="font-size:11px;color:var(--ink-2)">${l.tipo==='entrada'?'Entrada':'Saída'} · ${esc(catLancLbl(l.tipo,l.categoria))}</div></div>
+        <div style="flex:1;min-width:0"><b>${esc(l.descricao||catLancLbl(l.tipo,l.categoria))}</b><div style="font-size:11px;color:var(--ink-2)">${dtBR(lancDia(l))} · ${l.tipo==='entrada'?'Entrada':'Saída'} · ${esc(catLancLbl(l.tipo,l.categoria))}</div></div>
         <b class="money" style="color:${l.tipo==='entrada'?'var(--ok)':'var(--danger)'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor||0)}</b>
-        <button type="button" class="btn-ghost lanc-edit" data-lid="${l.id}" data-obra="${l.obra_id}" data-tipo="${l.tipo}" data-cat="${esc(l.categoria||'')}" data-valor="${l.valor||0}" data-desc="${esc(l.descricao||'')}" title="Editar" style="padding:3px 10px;font-size:12px">✏️</button>
+        <button type="button" class="btn-ghost lanc-edit" data-lid="${l.id}" data-obra="${l.obra_id}" data-tipo="${l.tipo}" data-cat="${esc(l.categoria||'')}" data-valor="${l.valor||0}" data-desc="${esc(l.descricao||'')}" data-dia="${lancDia(l)}" title="Editar" style="padding:3px 10px;font-size:12px">✏️</button>
         <button type="button" class="doc-cloud lanc-del" data-lid="${l.id}" title="Excluir">${DE_TRASH}</button>
       </div>`).join('')+cxHtml;
     el.querySelectorAll('.lanc-edit').forEach(b=>b.addEventListener('click',()=>{
@@ -3068,7 +3071,7 @@
       const f=document.getElementById('form-lanc');
       document.getElementById('lanc-obra').value=b.dataset.obra;
       document.getElementById('lanc-tipo').value=b.dataset.tipo;fillCats();document.getElementById('lanc-cat').value=b.dataset.cat;
-      setMoneyInput(f.valor,(Number(b.dataset.valor)||0)/100);f.descricao.value=b.dataset.desc||'';
+      setMoneyInput(f.valor,(Number(b.dataset.valor)||0)/100);f.descricao.value=b.dataset.desc||'';f.data.value=b.dataset.dia||isoHoje();
       openModal('ov-lanc');
     }));
     el.querySelectorAll('.lanc-del').forEach(b=>b.addEventListener('click',async()=>{
@@ -4913,7 +4916,7 @@
 
   // Botões primários de topo (Novo Colaborador / Novo Lançamento)
   document.querySelectorAll('#view-dp .primary').forEach(b=>b.addEventListener('click',()=>{document.getElementById('colab-id').value='';document.getElementById('colab-titulo').textContent='Novo Colaborador';openModal('ov-colab');}));
-  document.getElementById('btn-novo-lanc').addEventListener('click',()=>{document.getElementById('lanc-id').value='';document.getElementById('lanc-titulo').textContent='Novo Lançamento';document.getElementById('form-lanc').reset();fillCats();openModal('ov-lanc');});
+  document.getElementById('btn-novo-lanc').addEventListener('click',()=>{document.getElementById('lanc-id').value='';document.getElementById('lanc-titulo').textContent='Novo Lançamento';document.getElementById('form-lanc').reset();document.getElementById('lanc-data').value=isoHoje();fillCats();openModal('ov-lanc');});
 
   // Categorias do lançamento dependem do tipo
   const CATS={entrada:[['sinal','Sinal / Entrada'],['saldo','Saldo final']],
@@ -5038,7 +5041,7 @@
   });
   document.getElementById('board-fin').addEventListener('click',e=>{
     const b=e.target.closest('[data-lancar]');if(!b)return;
-    document.getElementById('lanc-id').value='';document.getElementById('lanc-titulo').textContent='Novo Lançamento';document.getElementById('form-lanc').reset();
+    document.getElementById('lanc-id').value='';document.getElementById('lanc-titulo').textContent='Novo Lançamento';document.getElementById('form-lanc').reset();document.getElementById('lanc-data').value=isoHoje();
     document.getElementById('lanc-obra').value=b.dataset.lancar;
     document.getElementById('lanc-tipo').value='saida';fillCats();openModal('ov-lanc');
   });
@@ -5113,15 +5116,16 @@
     openModal('ov-colab');
   }
 
+  const lancDia=l=>l&&l.created_at?new Date(l.created_at).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}):isoHoje();   // AAAA-MM-DD em Brasília
   // Submit: Novo Lançamento
   document.getElementById('form-lanc').addEventListener('submit',async e=>{
     e.preventDefault();const f=new FormData(e.target);const id=document.getElementById('lanc-id').value;
     const payload={obra_id:f.get('obra_id'),tipo:f.get('tipo'),categoria:f.get('categoria'),
-      valor:id?parseBRL(f.get('valor'))||0:Math.round(parseBRL(f.get('valor'))*100),descricao:f.get('descricao')||null};
+      valor:id?parseBRL(f.get('valor'))||0:Math.round(parseBRL(f.get('valor'))*100),descricao:f.get('descricao')||null,data:f.get('data')||null};
     try{
-      if(id)await api('/api/financeiro/lancamento/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo:payload.tipo,categoria:payload.categoria,valor:payload.valor,descricao:payload.descricao})});
+      if(id)await api('/api/financeiro/lancamento/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo:payload.tipo,categoria:payload.categoria,valor:payload.valor,descricao:payload.descricao,data:payload.data})});
       else await api('/api/financeiro/lancamento',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      document.getElementById('lanc-id').value='';e.target.reset();fillCats();document.getElementById('lanc-titulo').textContent='Novo Lançamento';document.getElementById('ov-lanc').classList.remove('open');
+      document.getElementById('lanc-id').value='';e.target.reset();document.getElementById('lanc-data').value=isoHoje();fillCats();document.getElementById('lanc-titulo').textContent='Novo Lançamento';document.getElementById('ov-lanc').classList.remove('open');
       const oid=payload.obra_id||(document.getElementById('oe-id')&&document.getElementById('oe-id').value);
       if(oid){carregarLancamentos(oid);
         // atualiza os cards de custo da obra e mantém a obra aberta na mesma página
@@ -6257,6 +6261,8 @@
       const leg=cats.map((c,i)=>`<div style="font-size:11px;margin:3px 0"><span class="dot" style="background:${GASTO_CORES[i%GASTO_CORES.length]}"></span>${esc(c.nome)} — ${brl(c.total)} (${Math.round(c.total/total*100)}%)</div>`).join('');
       return `<div style="flex:1;min-width:300px"><h3 style="font-size:12px;text-transform:uppercase;color:#ED7118">${titulo}</h3><div class="row2"><div>${donutSVG(cats,total)}</div><div>${leg}</div></div></div>`;
     };
+    const temGilson=r.servicos.some(l=>(l.obras||[]).some(o=>o.obra_id==null&&/Gilson/i.test(o.nome||'')));
+    const notaGilson=temGilson?'<p class="sub" style="margin-top:6px"><b>Pagamentos ao Gilson sem obra marcada</b>: lançamentos na categoria <b>Gilson (Raspagem)</b> (Pagamento Diário ou Boletos) sem obra escolhida. Para ver quais são: <b>Bancos &amp; Fluxo de Caixa → Gastos → Gilson</b>. Para o valor ir para a obra certa, edite o lançamento e escolha a obra.</p>':'';
     const gerais=r.despesas_gerais?`<p class="sub" style="margin-top:10px"><b>Despesas gerais do período (sem obra marcada): ${brl(r.despesas_gerais)}</b> — folha, impostos, combustível, loja etc. Não entram no custo das obras acima.</p>`:'';
     finPrint('Por serviço — '+rotulo,`<h1>Relatório por serviço — ${esc(rotulo)}</h1><p class="sub">${dtBR(desde)} a ${dtBR(ate)} · Raspadora Brasília</p>
       <div class="cards">
@@ -6266,7 +6272,7 @@
       <div class="row2" style="align-items:flex-start;margin-bottom:18px">${pizza('Recebido por serviço','recebido',totRec)}${pizza('Custo por serviço','custo_total',totCus)}</div>
       <table><thead><tr><th>Serviço</th><th>Recebido</th><th>Custo total</th><th>Margem</th><th>Dias trabalhados</th></tr></thead><tbody>${rows}</tbody>
         <tfoot><tr><td class="r">Total</td><td class="r">${brl(totRec)}</td><td class="r">${brl(totCus)}</td><td class="c">${marg(totRec,totRec-totCus)}</td><td class="c">${r.total_dias||'—'}</td></tr></tfoot></table>
-      ${gerais}
+      ${gerais}${notaGilson}
       <p class="sub" style="margin-top:12px"><b>Custo total</b>: o mesmo custo do resultado de cada obra no período (diárias e produção da equipe, insumos, refeições, vale-transporte e lançamentos do caixa com a obra marcada). <b>Margem</b>: quanto sobrou do recebido. <b>Dias trabalhados</b>: dias do calendário com equipe na obra.</p>`);
   });
   let relmesModo='mes';
@@ -6882,16 +6888,16 @@
     const arr=r.lancamentos||[];
     if(!arr.length){el.innerHTML='<div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-3);border-top:1px solid var(--line);padding-top:10px">Lançamentos</div><div class="dv" style="color:var(--ink-3);font-size:12px;margin-top:4px">Nenhum lançamento manual nesta obra.</div>';return;}
     el.innerHTML='<div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-3);border-top:1px solid var(--line);padding-top:10px;margin-bottom:6px">Lançamentos (editar / excluir)</div>'+arr.map(l=>`<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:6px">
-        <div style="flex:1;min-width:0"><b>${esc(l.descricao||catLancLbl(l.tipo,l.categoria))}</b><div style="font-size:11px;color:var(--ink-2)">${l.tipo==='entrada'?'Entrada':'Saída'} · ${esc(catLancLbl(l.tipo,l.categoria))}</div></div>
+        <div style="flex:1;min-width:0"><b>${esc(l.descricao||catLancLbl(l.tipo,l.categoria))}</b><div style="font-size:11px;color:var(--ink-2)">${dtBR(lancDia(l))} · ${l.tipo==='entrada'?'Entrada':'Saída'} · ${esc(catLancLbl(l.tipo,l.categoria))}</div></div>
         <b class="money" style="color:${l.tipo==='entrada'?'var(--ok)':'var(--danger)'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor||0)}</b>
-        <button type="button" class="btn-ghost drelanc-edit" data-lid="${l.id}" data-obra="${l.obra_id}" data-tipo="${l.tipo}" data-cat="${esc(l.categoria||'')}" data-valor="${l.valor||0}" data-desc="${esc(l.descricao||'')}" title="Editar" style="padding:3px 10px;font-size:12px">✏️</button>
+        <button type="button" class="btn-ghost drelanc-edit" data-lid="${l.id}" data-obra="${l.obra_id}" data-tipo="${l.tipo}" data-cat="${esc(l.categoria||'')}" data-valor="${l.valor||0}" data-desc="${esc(l.descricao||'')}" data-dia="${lancDia(l)}" title="Editar" style="padding:3px 10px;font-size:12px">✏️</button>
         <button type="button" class="doc-cloud drelanc-del" data-lid="${l.id}" title="Excluir">${DE_TRASH}</button>
       </div>`).join('');
     el.querySelectorAll('.drelanc-edit').forEach(b=>b.addEventListener('click',()=>{
       document.getElementById('lanc-id').value=b.dataset.lid;document.getElementById('lanc-titulo').textContent='Editar lançamento';
       const f=document.getElementById('form-lanc');document.getElementById('lanc-obra').value=b.dataset.obra;
       document.getElementById('lanc-tipo').value=b.dataset.tipo;fillCats();document.getElementById('lanc-cat').value=b.dataset.cat;
-      setMoneyInput(f.valor,(Number(b.dataset.valor)||0)/100);f.descricao.value=b.dataset.desc||'';openModal('ov-lanc');
+      setMoneyInput(f.valor,(Number(b.dataset.valor)||0)/100);f.descricao.value=b.dataset.desc||'';f.data.value=b.dataset.dia||isoHoje();openModal('ov-lanc');
     }));
     el.querySelectorAll('.drelanc-del').forEach(b=>b.addEventListener('click',async()=>{
       if(!confirm('Excluir este lançamento? O resultado é recalculado.'))return;
