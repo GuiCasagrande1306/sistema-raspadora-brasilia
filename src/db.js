@@ -1871,10 +1871,10 @@ export const db = {
       else if (e.obra_id) U('OBRA_EXCLUIDA', 'SEM_CATEGORIA', 'Obra excluída').recebido += e.valor;
       else U('SEM_OBRA', 'SEM_OBRA', 'Entradas sem obra').recebido += e.valor;
     }
-    let despesas_gerais = 0;
+    let despesas_gerais = 0; const gilson_itens = [];   // p/ o PDF listar quais lançamentos são
     for (const x of r.saidas) {
       if (!x.pago || obra[x.obra_id]) continue;   // com obra marcada → já está no custo da obra (dreObra)
-      if (x.cat === 'GILSON') U('GILSON', 'RASPAGEM', 'Pagamentos ao Gilson sem obra marcada').custo_total += x.valor;
+      if (x.cat === 'GILSON') { U('GILSON', 'RASPAGEM', 'Pagamentos ao Gilson sem obra marcada').custo_total += x.valor; gilson_itens.push({ data: x.data, descricao: x.descricao, origem: x.origem, valor: x.valor }); }
       else despesas_gerais += x.valor;
     }
     const alocs = alR.filter(a => obra[a.obra_id]);
@@ -1896,7 +1896,7 @@ export const db = {
       s.obras.push(fecha(u));
     }
     const servicos = Object.values(porServ).map(s => ({ ...fecha(s), obras: s.obras.sort(ord) })).sort(ord);
-    return { desde, ate, servicos, despesas_gerais, total_dias: new Set(alocs.map(a => a.data)).size, total_recebido: r.total_entradas, total_custos: r.total_saidas_pagas };
+    return { desde, ate, servicos, despesas_gerais, gilson_itens, total_dias: new Set(alocs.map(a => a.data)).size, total_recebido: r.total_entradas, total_custos: r.total_saidas_pagas };
   },
   // Totais PREVISTOS até o fim (tudo que ainda vai entrar/sair, sem teto de 30 dias — inclui parcelamento futuro).
   // Entradas: medições não recebidas + movimentações PREVISTO ENTRADA.
