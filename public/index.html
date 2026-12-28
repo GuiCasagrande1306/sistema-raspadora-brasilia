@@ -108,6 +108,15 @@
   .iconbtn:hover{background:var(--chumbo-700);color:#fff;}
   .iconbtn .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;
     background:var(--laranja);border:2px solid var(--chumbo-800);}
+  .iconbtn .dot.cnt{width:auto;min-width:19px;height:19px;top:1px;right:0;padding:0 5px;border-radius:10px;background:#dc2626;color:#fff;
+    font-size:10.5px;font-weight:800;line-height:15px;text-align:center;animation:sinoPulse 1.8s ease-out infinite;}
+  @keyframes sinoPulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.6)}70%{box-shadow:0 0 0 9px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
+  #ov-lembretes .modal{max-width:560px;border-top:5px solid #dc2626;}
+  #ov-lembretes .lem-item{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;}
+  #ov-lembretes .lem-item:hover{background:var(--ground);}
+  #ov-lembretes .lem-item.urg{border-color:#fca5a5;background:rgba(220,38,38,.07);}
+  #ov-lembretes .lem-item b{display:block;font-size:13.5px;color:var(--ink);}
+  #ov-lembretes .lem-item small{color:var(--ink-3);font-size:12px;}
   .navbadge{margin-left:auto;background:var(--laranja);color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;}
   .notif-pop{position:absolute;top:56px;right:16px;z-index:60;width:300px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);overflow:hidden;}
   .notif-pop.hidden{display:none;}
@@ -1170,7 +1179,7 @@
           </div>
         </form>
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v291</b></span>
+          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v292</b></span>
           <button type="button" class="btn-ghost" id="btn-forcar-update" style="font-size:12px;padding:5px 12px">↻ Atualizar agora</button>
         </div>
       </div>
@@ -2022,6 +2031,13 @@
 </div>
 
 <!-- MODAL: DRE da obra -->
+<div class="overlay" id="ov-lembretes">
+  <div class="modal">
+    <header><h3>📌 Lembretes — o que precisa da sua atenção</h3><button class="x" data-close>×</button></header>
+    <div class="body" id="lem-body" style="max-height:60vh;overflow:auto"></div>
+    <footer><button type="button" class="btn-ghost" id="lem-depois">Lembrar depois</button><button type="button" class="primary" id="lem-ok">Ok, já vi hoje</button></footer>
+  </div>
+</div>
 <div class="overlay" id="ov-dre">
   <div class="modal">
     <div id="dre-body"><div class="sec">Carregando…</div></div>
@@ -2547,7 +2563,8 @@
     if(view==='vt')loadVT().catch(e=>console.error(e));
     if(view==='orc')loadOrc().catch(e=>console.error(e));
     if(view==='dash')loadDashboard().catch(e=>console.error(e));
-    if(view==='docs')loadDocs().catch(e=>console.error(e));
+    if(view==='docs'){const pend=window.__abrirColabDepois;window.__abrirColabDepois=null;
+      loadDocs().then(()=>{if(pend)abrirColab(pend.id,pend.nome);}).catch(e=>console.error(e));}
     if(view==='bancos'){cofreMode=false;bancosUnlocked=true;loadBancos().catch(e=>console.error(e));} // Bancos & Fluxo: acesso livre, só leitura
     if(view==='cofre'){cofreMode=true;loadBancos().catch(e=>console.error(e));} // Cofre: exige senha + ações sensíveis
     if(view==='folha')loadFolha().catch(e=>console.error(e));
@@ -3221,22 +3238,52 @@
         (ar||[]).forEach(x=>NOTIFS.push({txt:(x.status==='VENCIDO'?'⚠ Pagamento atrasado':x.status==='HOJE'?'Pagamento previsto hoje':'Pagamento chegando')+' — '+esc(x.obra),
           sub:brl(x.liquido)+' · previsto '+dtBR(x.data_pagamento_previsto)+(x.descricao?' · '+esc(x.descricao):''),obra:x.obra_id}));
       }catch(_){/* silencioso */}
+      // documentos com validade (pasta do colaborador + SST): vencidos e a vencer em até 30 dias
+      try{const docs=await api('/api/lembretes/documentos?dias=30');
+        (docs||[]).forEach(d=>NOTIFS.push({txt:(d.dias<0?'⚠ Documento vencido':d.dias===0?'Documento vence hoje':'Documento vence em '+d.dias+' dia'+(d.dias>1?'s':''))+' — '+esc(d.documento),
+          sub:esc(d.colaborador)+' · '+(d.dias<0?'venceu em ':'vence em ')+dtBR(d.data_vencimento),colab:d.colaborador_id||null,colabNome:d.colaborador,urg:d.dias<=7}));
+      }catch(_){/* silencioso */}
       // pendências do dia (agenda): pagamentos/documentos/medições de hoje
       try{const hoje=isoHoje();const evHoje=await api('/api/agenda/eventos?desde='+hoje+'&ate='+hoje);
         (evHoje||[]).forEach(e=>{
           if(e.tipo==='pagamento'&&e.pago)return;
           if(e.tipo==='medicao'&&e.recebido)return;
+          if(e.tipo==='documento')return;   // documentos já entram acima (lembretes de documentos)
           const lbl=e.tipo==='pagamento'?'Pagamento vence hoje':e.tipo==='documento'?'Documento vence hoje':'Medição de hoje';
           NOTIFS.push({txt:lbl+' — '+esc(e.titulo),sub:(e.valor?brl(e.valor)+' · ':'')+'agenda de hoje',goto:'agenda'});
         });
       }catch(_){/* silencioso */}
-      const dot=document.getElementById('sino-dot');if(dot)dot.style.display=NOTIFS.length?'':'none';
+      const dot=document.getElementById('sino-dot');if(dot){dot.style.display=NOTIFS.length?'':'none';dot.textContent=NOTIFS.length>99?'99+':String(NOTIFS.length);dot.classList.add('cnt');}
+      mostrarLembretes();
     }catch(e){/* silencioso */}
   }
+  // Ao entrar no sistema: janela com os lembretes (uma vez por sessão; "Ok, já vi hoje" esconde até amanhã)
+  function abrirNotif(n){
+    if(n&&n.colab){window.__abrirColabDepois={id:n.colab,nome:n.colabNome};irParaView('docs');}
+    else if(n&&n.obra)abrirObraExec(n.obra);else if(n&&n.goto)irParaView(n.goto);
+  }
+  function mostrarLembretes(forcar){
+    if(!NOTIFS.length)return;
+    const chaveDia='rb_lembretes_ok_'+isoHoje();
+    if(!forcar){try{if(localStorage.getItem(chaveDia)||sessionStorage.getItem('rb_lembretes_vistos'))return;}catch(_){}}
+    const ord=NOTIFS.map((n,i)=>({n,i,urg:n.urg||String(n.txt).startsWith('⚠')})).sort((a,b)=>(b.urg?1:0)-(a.urg?1:0));
+    const body=document.getElementById('lem-body');
+    body.innerHTML=`<p style="margin:0 0 12px;color:var(--ink-2);font-size:13px">Você tem <b>${NOTIFS.length}</b> ${NOTIFS.length===1?'item':'itens'} para olhar. Clique para abrir.</p>`
+      +ord.map(({n,i,urg})=>`<div class="lem-item${urg?' urg':''}" data-li="${i}"><span style="font-size:18px">${urg?'⚠️':'🔔'}</span><div><b>${String(n.txt).replace(/^⚠\s*/,'')}</b><small>${n.sub||''}</small></div></div>`).join('');
+    body.querySelectorAll('[data-li]').forEach(it=>it.addEventListener('click',()=>{fecharLembretes(false);abrirNotif(NOTIFS[+it.dataset.li]);}));
+    openModal('ov-lembretes');
+  }
+  function fecharLembretes(hoje){
+    try{sessionStorage.setItem('rb_lembretes_vistos','1');if(hoje)localStorage.setItem('rb_lembretes_ok_'+isoHoje(),'1');}catch(_){}
+    document.getElementById('ov-lembretes').classList.remove('open');
+  }
+  document.getElementById('lem-depois').addEventListener('click',()=>fecharLembretes(false));
+  document.getElementById('lem-ok').addEventListener('click',()=>fecharLembretes(true));
+  document.querySelector('#ov-lembretes [data-close]').addEventListener('click',()=>fecharLembretes(false));
   function renderNotifPop(){
     const pop=document.getElementById('notif-pop');
     pop.innerHTML='<h5>Notificações</h5>'+(NOTIFS.length?NOTIFS.map((n,i)=>`<div class="notif-item" data-ni="${i}"><span>🔔</span><div><b>${n.txt}</b><div style="font-size:11px;color:var(--ink-3)">${n.sub}</div></div></div>`).join(''):'<div class="notif-empty">Sem novidades por aqui.</div>');
-    pop.querySelectorAll('[data-ni]').forEach(it=>it.addEventListener('click',()=>{const n=NOTIFS[+it.dataset.ni];pop.classList.add('hidden');if(n&&n.obra)abrirObraExec(n.obra);else if(n&&n.goto)irParaView(n.goto);}));
+    pop.querySelectorAll('[data-ni]').forEach(it=>it.addEventListener('click',()=>{const n=NOTIFS[+it.dataset.ni];pop.classList.add('hidden');abrirNotif(n);}));
   }
   document.getElementById('btn-sino').addEventListener('click',e=>{e.stopPropagation();const pop=document.getElementById('notif-pop');
     if(pop.classList.contains('hidden')){renderNotifPop();pop.classList.remove('hidden');}else pop.classList.add('hidden');});

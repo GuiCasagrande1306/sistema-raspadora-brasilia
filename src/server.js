@@ -1202,6 +1202,10 @@ app.post('/api/dp/colaborador/:id/anexo', upload.single('arquivo'), async (req, 
     res.status(201).json(await db.addAnexo(req.params.id, { nome_documento: nome, file: req.file }));
   } catch (e) { next(e); }
 });
+app.get('/api/lembretes/documentos', requireAdmin, async (req, res, next) => {
+  try { res.json(await db.lembretesDocumentos(Number(req.query.dias) || 30)); }
+  catch (e) { next(e); }
+});
 app.get('/api/sst/alertas-vencimento', requireAdmin, async (req, res, next) => {
   try { res.json(await db.alertasSST(Number(req.query.dias) || 30)); }
   catch (e) { next(e); }

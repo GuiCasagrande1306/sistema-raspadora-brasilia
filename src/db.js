@@ -699,6 +699,25 @@ export const db = {
     if (error) throw error;
     return data;
   },
+  // Lembretes de documentos com validade: pasta do colaborador (documentos_colaborador) + SST.
+  // Vencidos e a vencer em até `dias`. Desligado fica de fora.
+  async lembretesDocumentos(dias = 30) {
+    if (!USING_SUPABASE) return [];
+    const nomeDoc = Object.fromEntries(CATALOGO_DOCS.map(c => [c.codigo, c.nome]));
+    const [{ data: dc }, sst] = await Promise.all([
+      sb('documentos_colaborador').select('id,colaborador_id,codigo,data_vencimento,colaboradores(nome,status_colaborador)').not('data_vencimento', 'is', null),
+      this.alertasSST(dias),
+    ]);
+    const out = [];
+    for (const d of (dc || [])) {
+      if ((d.colaboradores?.status_colaborador || '') === 'DESLIGADO') continue;
+      const s = sstStatus(d.data_vencimento);
+      if (s.status === 'VENCIDO' || (s.status === 'PRESTES_A_VENCER' && s.dias <= dias))
+        out.push({ colaborador_id: d.colaborador_id, colaborador: d.colaboradores?.nome || '—', documento: nomeDoc[d.codigo] || ('Documento ' + d.codigo), data_vencimento: d.data_vencimento, dias: s.dias });
+    }
+    for (const x of [...sst.vencidos, ...sst.prestes]) out.push({ colaborador: x.colaborador || '—', documento: x.tipo_documento || 'Documento SST', data_vencimento: x.data_vencimento, dias: x.dias });
+    return out.sort((a, b) => a.dias - b.dias);
+  },
   async alertasSST(dias = 30) {
     if (!USING_SUPABASE) return { vencidos: [], prestes: [] };
     const { data: sst } = await sb('documentos_sst').select('*, colaboradores(nome,empresa)').not('data_vencimento', 'is', null);
