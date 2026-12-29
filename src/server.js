@@ -80,7 +80,8 @@ app.use('/api/orcamentos', requireAuth);         // orçamentos & medições (op
 app.use('/api/perfil', requireAuth);             // cada usuário edita o próprio perfil
 // Gestão v2
 app.use('/api/dp/apontamento', requireAuth);     // apontamento de campo (equipe)
-app.use('/api/dp/pedreiros-producao', requireAuth);   // lista de quem aparece no Apontar produção
+app.use('/api/dp/pedreiros-producao', requireAuth);
+app.use('/api/dp/fulget-config', requireAuth);         // Apontar produção — Fulget (serviços com valor/m² + 2 equipes)   // lista de quem aparece no Apontar produção
 app.use('/api/dp/vale', requireAdmin);           // vale debita caixa — controle admin
 app.use('/api/dp/desconto', requireAdmin);       // falta / INSS / outros descontos na folha
 app.use('/api/dp/folha-fechamento', requireAdmin);
@@ -1467,6 +1468,22 @@ app.patch('/api/dp/apontamento/:id', async (req, res, next) => {
 app.delete('/api/dp/apontamento/:id', async (req, res, next) => {
   try { res.json(await db.deleteApontamento(req.params.id)); }
   catch (e) { next(e); }
+});
+// Apontar produção — FULGET: serviços com valor fixo por m² e 2 equipes (o m² divide só entre quem é da equipe marcada).
+// Valores e equipes passados pela Maressa em 29/12/2026; tudo editável no ⚙ da tela.
+app.get('/api/dp/fulget-config', async (_req, res, next) => {
+  try { res.json(await db.getFulgetConfig()); }
+  catch (e) { next(e); }
+});
+app.post('/api/dp/fulget-config', async (req, res, next) => {
+  try {
+    if (req.user.role !== 'ADMIN') return res.status(403).json({ erro: 'só o administrador muda valores e equipes' });
+    const b = req.body || {};
+    const servicos = (Array.isArray(b.servicos) ? b.servicos : []).map(s => ({ k: String(s.k || '').slice(0, 30), nome: String(s.nome || '').trim().slice(0, 60), valor: Math.round((Number(s.valor) || 0) * 100) / 100 })).filter(s => s.k && s.nome);
+    const equipes = (Array.isArray(b.equipes) ? b.equipes : []).slice(0, 6).map(e => ({ nome: String(e.nome || '').trim().slice(0, 60) || 'Equipe', ids: (Array.isArray(e.ids) ? e.ids : []).filter(Boolean) }));
+    if (!servicos.length || !equipes.length) return res.status(400).json({ erro: 'informe serviços e equipes' });
+    res.json(await db.setConfig('fulget_producao', { servicos, equipes }));
+  } catch (e) { next(e); }
 });
 // Pedreiros que aparecem no "Apontar produção" (lista gerenciável, sem mexer no cargo/pagamento)
 app.get('/api/dp/pedreiros-producao', async (_req, res, next) => {

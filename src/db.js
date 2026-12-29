@@ -110,6 +110,18 @@ export function sstStatus(dataVenc) {
   return { status: 'VALIDO', dias };
 }
 
+export const FULGET_CONFIG_PADRAO = {
+  servicos: [
+    { k: 'FULGET', nome: 'Fulget', valor: 6.50 },
+    { k: 'PISO_TATIL', nome: 'Piso tátil', valor: 5.00 },
+    { k: 'PREPARACAO', nome: 'Preparação de terreno', valor: 1.00 },
+    { k: 'LAVAGEM', nome: 'Lavagem de Fulget', valor: 2.00 },
+  ],
+  equipes: [
+    { nome: 'Equipe Tartaruga 🐢', ids: ['16ca8cdb-f48c-4737-baf2-ff1b1f61744d', '80fbf673-f40c-4cf9-9e64-68662dd716ef'] },   // Gilvan + Francisley
+    { nome: 'Equipe Taz-Mânia 🌪️', ids: ['65388655-a51b-47c9-8663-f20796e00f0c', '9dbb7eda-244b-4811-8df9-7775e0bf20f9'] },   // Leandro + Moacir (Diego: escolher no ⚙ — há 2 no cadastro)
+  ],
+};
 // Checklist padronizado de documentos do colaborador (padrão Inmeta)
 export const CATALOGO_DOCS = [
   // Docs. Únicos
@@ -1338,6 +1350,8 @@ export const db = {
     return { ok: true };
   },
   // ---- CONFIG DO APP (chave/valor jsonb) ----
+  // Apontar produção — Fulget: config salva no ⚙ ou o padrão abaixo
+  async getFulgetConfig() { return (await this.getConfig('fulget_producao')) || FULGET_CONFIG_PADRAO; },
   async getConfig(chave) {
     if (USING_SUPABASE) {
       const { data, error } = await sb('config_app').select('valor').eq('chave', chave).maybeSingle();
@@ -2188,6 +2202,9 @@ export const db = {
       sb('apontamentos_diarios').select('id,obra_id,data').gte('data', desde).lte('data', ate),
       sb('obras_financeiro').select('id,cliente'),
     ]);
+    // serviços do Apontar produção — Fulget (taxa → nome), p/ a linha de produção dizer o serviço
+    let fulgetPorTaxa = {};
+    try { const cfg = await this.getFulgetConfig(); for (const s of (cfg && cfg.servicos) || []) fulgetPorTaxa[Math.round(Number(s.valor) * 100)] = s.nome; } catch (_) {}
     const descontos = descRes && descRes.data ? descRes.data : [];
     const obraNome = Object.fromEntries((obrasF || []).map(o => [o.id, o.cliente]));
     const apObra = Object.fromEntries((apds || []).map(a => [a.id, obraNome[a.obra_id] || null]));
@@ -2201,7 +2218,7 @@ export const db = {
       const rate = r.valor_m2 ? Number(r.valor_m2) : (p.comissao_por_m2 || 0);
       if (r.valor_m2) p.comissaoProd += Math.round(m * Number(r.valor_m2)); else p.m2SemRate += m;
       // acabamento derivado da taxa (centavos/m²): 170 = Vassourado, 200 = Polido; outras/sem taxa = não identificado
-      const acab = Number(r.valor_m2) === 170 ? 'Vassourado' : (Number(r.valor_m2) === 200 ? 'Polido' : null);
+      const acab = Number(r.valor_m2) === 170 ? 'Vassourado' : (Number(r.valor_m2) === 200 ? 'Polido' : (fulgetPorTaxa[Number(r.valor_m2)] || null));
       // linha de produção no detalhe: mostra por dia/obra o valor que o pedreiro ganha pelo m²
       p.detalhe.push({ id: 'ap-' + r.id, apontamento_id: r.apontamento_id, obra_id: apObraId[r.apontamento_id] || null, data: r.data, obra: apObra[r.apontamento_id] || '—', m2: Math.round(m * 100) / 100, acabamento: acab, funcao: 'Produção — ' + (Math.round(m * 100) / 100) + ' m²', valor: Math.round(m * rate), is_producao: true });
     }

@@ -1121,6 +1121,7 @@
         </div>
         <div style="display:flex;gap:8px">
           <button class="primary" id="btn-apont" style="background:var(--chumbo-800)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Apontar produção</button>
+          <button class="primary" id="btn-apont-fulget" style="background:#0f766e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Produção Fulget</button>
           <button class="primary" id="btn-novo-vale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> Registrar vale</button>
           <button class="primary" id="btn-novo-desconto" style="background:var(--chumbo-800)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg> Falta / INSS</button>
         </div>
@@ -1179,7 +1180,7 @@
           </div>
         </form>
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v292</b></span>
+          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v293</b></span>
           <button type="button" class="btn-ghost" id="btn-forcar-update" style="font-size:12px;padding:5px 12px">↻ Atualizar agora</button>
         </div>
       </div>
@@ -2009,12 +2010,28 @@
           <label style="display:flex;align-items:center;justify-content:space-between;gap:8px">Obras do dia (metragem + acabamento)<button type="button" class="btn-ghost" id="apont-add-obra" style="min-height:28px;padding:3px 12px;font-size:12px;font-weight:600">＋ Obra</button></label>
           <div id="apont-obras"></div>
         </div>
-        <div class="field"><label style="display:flex;align-items:center;justify-content:space-between;gap:8px">Pedreiros que trabalharam (rateio do m²)<button type="button" class="btn-ghost" id="apont-editar-peds" style="min-height:26px;padding:2px 10px;font-size:11px;font-weight:600">⚙ Editar pedreiros</button></label><div id="apont-equipe" class="apont-equipe"></div></div>
+        <div class="field"><label style="display:flex;align-items:center;justify-content:space-between;gap:8px">Pedreiros que trabalharam (rateio do m²)<button type="button" class="btn-ghost" id="apont-editar-peds" style="min-height:26px;padding:2px 10px;font-size:11px;font-weight:600">⚙ Editar pedreiros</button><button type="button" class="btn-ghost" id="apont-fulget-cfg" style="display:none;min-height:26px;padding:2px 10px;font-size:11px;font-weight:600">⚙ Equipes e valores</button></label>
+          <div class="seg" id="apont-equipes-sel" style="display:none;margin-bottom:8px;flex-wrap:wrap"></div>
+          <div id="apont-equipe" class="apont-equipe"></div></div>
         <div id="apont-valor-prod" style="font-size:13px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></div>
         <div class="field"><label>Observações técnicas</label><input name="observacoes_tecnicas" placeholder="Ex: calafetagem concluída, 1ª demão"></div>
       </div>
       <footer><button type="button" class="btn-ghost" data-close>Cancelar</button><button type="submit" class="primary" id="apont-submit">Registrar apontamento</button></footer>
     </form>
+  </div>
+</div>
+
+<!-- MODAL: Produção Fulget — serviços (valor por m²) e equipes -->
+<div class="overlay" id="ov-fulget-cfg">
+  <div class="modal" style="max-width:620px">
+    <header><h3>Produção Fulget — equipes e valores</h3><button class="x" data-close>×</button></header>
+    <div class="body" style="max-height:70vh;overflow:auto">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-3);margin-bottom:6px">Serviços (valor por m²)</div>
+      <div id="fcfg-servicos"></div>
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-3);margin:14px 0 6px">Equipes (o m² divide só entre os pedreiros da equipe)</div>
+      <div id="fcfg-equipes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px"></div>
+    </div>
+    <footer><button type="button" class="btn-ghost" data-close>Cancelar</button><button type="button" class="primary" id="fcfg-salvar">Salvar</button></footer>
   </div>
 </div>
 
@@ -6766,22 +6783,34 @@
         <button type="button" class="doc-cloud apont-row-del" title="Remover obra" style="padding:2px;margin-bottom:2px">${DE_TRASH}</button>
       </div>
       <div style="display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;align-items:center">
-        <label class="docs-toggle"><input type="checkbox" class="apont-vass"> Vassourado <b style="margin-left:3px">R$ 1,70</b></label>
-        <label class="docs-toggle"><input type="checkbox" class="apont-pol"> Polido <b style="margin-left:3px">R$ 2,00</b></label>
+        ${APONT_MODO==='fulget'
+          ?((FULGET_CFG&&FULGET_CFG.servicos)||[]).map(sv=>`<label class="docs-toggle"><input type="checkbox" class="apont-srv" data-rate="${Number(sv.valor)||0}"> ${esc(sv.nome)} <b style="margin-left:3px">${brlN(Number(sv.valor)||0)}</b></label>`).join('')
+          :`<label class="docs-toggle"><input type="checkbox" class="apont-vass"> Vassourado <b style="margin-left:3px">R$ 1,70</b></label>
+        <label class="docs-toggle"><input type="checkbox" class="apont-pol"> Polido <b style="margin-left:3px">R$ 2,00</b></label>`}
         <span class="apont-row-val" style="margin-left:auto;font-size:12px;color:#12805c;font-weight:700"></span>
       </div>
     </div>`;
   }
-  const rowRate=r=>r.querySelector('.apont-vass').checked?1.70:(r.querySelector('.apont-pol').checked?2.00:0);
+  // modo da janela: 'concreto' (vassourado/polido, todos os pedreiros) ou 'fulget' (serviços do ⚙ + equipe escolhida)
+  let APONT_MODO='concreto', FULGET_CFG=null, APONT_EQ_IDX=0;
+  const rowRate=r=>{const sv=r.querySelector('.apont-srv:checked');if(sv)return Number(sv.dataset.rate)||0;
+    const v=r.querySelector('.apont-vass'),p=r.querySelector('.apont-pol');return v&&v.checked?1.70:(p&&p.checked?2.00:0);};
   function addApontRow(pre){
     const wrap=document.getElementById('apont-obras');const div=document.createElement('div');div.innerHTML=apontRowHTML();const row=div.firstElementChild;wrap.appendChild(row);
-    if(pre){row.querySelector('.apont-obra-sel').value=pre.obra_id||'';if(pre.m2!=null)row.querySelector('.apont-m2').value=pre.m2;row.querySelector('.apont-vass').checked=Math.abs((pre.rate||0)-1.70)<0.005;row.querySelector('.apont-pol').checked=Math.abs((pre.rate||0)-2.00)<0.005;}
+    if(pre){row.querySelector('.apont-obra-sel').value=pre.obra_id||'';if(pre.m2!=null)row.querySelector('.apont-m2').value=pre.m2;
+      if(APONT_MODO==='fulget'){const sv=[...row.querySelectorAll('.apont-srv')].find(c=>Math.abs((Number(c.dataset.rate)||0)-(pre.rate||0))<0.005);if(sv)sv.checked=true;}
+      else{row.querySelector('.apont-vass').checked=Math.abs((pre.rate||0)-1.70)<0.005;row.querySelector('.apont-pol').checked=Math.abs((pre.rate||0)-2.00)<0.005;}}
     row.querySelector('.apont-row-del').style.display=apontEditId?'none':'';
     return row;
   }
-  async function abrirApont(pre){
+  async function abrirApont(pre,modo){
     apontEditId=(pre&&pre.id)||null;
-    const {colunas}=await api('/api/financeiro/obras');const obras=ordNome(Object.values(colunas).flat(),'cliente');
+    // edição: produção com taxa fora de vassourado/polido é do Fulget
+    const rtPre=pre?Number(pre.valor_m2)||0:0;
+    APONT_MODO=modo||(rtPre>0&&Math.abs(rtPre-1.70)>0.005&&Math.abs(rtPre-2.00)>0.005?'fulget':'concreto');
+    if(APONT_MODO==='fulget'){try{FULGET_CFG=await api('/api/dp/fulget-config');}catch(e){FULGET_CFG={servicos:[],equipes:[]};console.error(e);}}
+    const {colunas}=await api('/api/financeiro/obras');let obras=ordNome(Object.values(colunas).flat(),'cliente');
+    if(APONT_MODO==='fulget'){const fu=obras.filter(o=>o.categoria_servico==='FULGET'&&o.coluna_kanban!=='liquidado');if(fu.length)obras=fu;}
     APONT_OBRAS_OPTS='<option value="">Selecione…</option>'+obras.map(o=>`<option value="${o.id}">${esc(o.cliente)} — ${o.metragem_m2}m²</option>`).join('');
     document.querySelector('#form-apont [name=data]').value=(pre&&pre.data)||isoHoje();
     document.querySelector('#form-apont [name=observacoes_tecnicas]').value=(pre&&pre.observacoes_tecnicas)||'';
@@ -6795,13 +6824,62 @@
     if(PEDREIROS_PROD.size)lista=fichados.filter(c=>PEDREIROS_PROD.has(c.id));
     else{const peds=fichados.filter(c=>(c.cargo||'').toUpperCase()==='PEDREIRO');lista=peds.length?peds:fichados;}
     const sel=new Set((pre&&pre.equipe_ids)||[]);
-    document.getElementById('apont-equipe').innerHTML=lista.map(c=>`<span class="apont-chip${sel.has(c.id)?' on':''}" data-cid="${c.id}">${esc(c.nome)}</span>`).join('')||'<span class="dv" style="color:var(--ink-3);font-size:12px">Nenhum pedreiro. Use ⚙ Editar pedreiros.</span>';
-    document.querySelectorAll('#apont-equipe .apont-chip').forEach(ch=>ch.addEventListener('click',()=>{ch.classList.toggle('on');apontValorProd();}));
-    document.querySelector('#ov-apont header h3').textContent=apontEditId?'Editar produção':'Apontar produção do dia';
+    const fu=APONT_MODO==='fulget';
+    document.getElementById('apont-editar-peds').style.display=fu?'none':'';
+    document.getElementById('apont-fulget-cfg').style.display=fu?'':'none';
+    document.getElementById('apont-equipes-sel').style.display=fu?'':'none';
+    if(fu){
+      // equipe: na edição, a que tem mais gente do apontamento; senão a 1ª
+      const eqs=(FULGET_CFG&&FULGET_CFG.equipes)||[];
+      APONT_EQ_IDX=0;if(sel.size){let best=-1;eqs.forEach((e,i)=>{const n=(e.ids||[]).filter(id=>sel.has(id)).length;if(n>best){best=n;APONT_EQ_IDX=i;}});}
+      renderApontEquipeFulget(sel.size?sel:null);
+    }else{
+      document.getElementById('apont-equipe').innerHTML=lista.map(c=>`<span class="apont-chip${sel.has(c.id)?' on':''}" data-cid="${c.id}">${esc(c.nome)}</span>`).join('')||'<span class="dv" style="color:var(--ink-3);font-size:12px">Nenhum pedreiro. Use ⚙ Editar pedreiros.</span>';
+      document.querySelectorAll('#apont-equipe .apont-chip').forEach(ch=>ch.addEventListener('click',()=>{ch.classList.toggle('on');apontValorProd();}));
+    }
+    document.querySelector('#ov-apont header h3').textContent=(apontEditId?'Editar produção':'Apontar produção do dia')+(fu?' — Fulget':'');
     document.getElementById('apont-submit').textContent=apontEditId?'Salvar alterações':'Registrar apontamento';
     apontValorProd();
     openModal('ov-apont');
   }
+  // Fulget: botões das equipes; os pedreiros da equipe escolhida já vêm marcados (desmarque quem faltou)
+  function renderApontEquipeFulget(selPre){
+    const eqs=(FULGET_CFG&&FULGET_CFG.equipes)||[];
+    const nomeDe=Object.fromEntries((COLABS_NOMES||[]).map(c=>[c.id,c.nome]));
+    document.getElementById('apont-equipes-sel').innerHTML=eqs.map((e,i)=>`<button type="button" data-eqi="${i}" class="${i===APONT_EQ_IDX?'on':''}">${esc(e.nome)}</button>`).join('')||'<span class="dv">Nenhuma equipe. Use ⚙ Equipes e valores.</span>';
+    document.querySelectorAll('#apont-equipes-sel [data-eqi]').forEach(b=>b.addEventListener('click',()=>{APONT_EQ_IDX=+b.dataset.eqi;renderApontEquipeFulget(null);}));
+    const ids=((eqs[APONT_EQ_IDX]||{}).ids||[]).filter(id=>nomeDe[id]);
+    const el=document.getElementById('apont-equipe');
+    el.innerHTML=ids.map(id=>`<span class="apont-chip${(!selPre||selPre.has(id))?' on':''}" data-cid="${id}">${esc(nomeDe[id])}</span>`).join('')||'<span class="dv" style="color:var(--ink-3);font-size:12px">Equipe sem pedreiros. Use ⚙ Equipes e valores.</span>';
+    el.querySelectorAll('.apont-chip').forEach(ch=>ch.addEventListener('click',()=>{ch.classList.toggle('on');apontValorProd();}));
+    apontValorProd();
+  }
+  function abrirFulgetCfg(){
+    const cfg=FULGET_CFG||{servicos:[],equipes:[]};
+    document.getElementById('fcfg-servicos').innerHTML=(cfg.servicos||[]).map((sv,i)=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px" data-sv="${i}" data-k="${esc(sv.k)}">
+        <input class="fcfg-nome" value="${esc(sv.nome)}" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink)">
+        <span style="font-size:12px;color:var(--ink-3)">R$/m²</span><input class="fcfg-valor" type="number" step="0.01" min="0" value="${Number(sv.valor)||0}" style="width:90px;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink)"></div>`).join('');
+    const pessoas=ordNome((COLABS_NOMES||[]).slice());
+    document.getElementById('fcfg-equipes').innerHTML=(cfg.equipes||[]).map((e,i)=>{const set=new Set(e.ids||[]);
+      return `<div data-eq="${i}" style="border:1px solid var(--line);border-radius:10px;padding:10px">
+        <input class="fcfg-eqnome" value="${esc(e.nome)}" style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-weight:700;margin-bottom:8px">
+        <div style="max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px">${pessoas.map(c=>`<label class="docs-toggle" style="justify-content:flex-start;gap:8px;font-size:12px"><input type="checkbox" class="fcfg-ped" value="${c.id}"${set.has(c.id)?' checked':''}> ${esc(c.nome)}</label>`).join('')}</div></div>`;}).join('');
+    openModal('ov-fulget-cfg');
+  }
+  document.getElementById('apont-fulget-cfg').addEventListener('click',abrirFulgetCfg);
+  document.getElementById('fcfg-salvar').addEventListener('click',async()=>{
+    const servicos=[...document.querySelectorAll('#fcfg-servicos [data-sv]')].map(r=>({k:r.dataset.k,nome:r.querySelector('.fcfg-nome').value.trim(),valor:Number(r.querySelector('.fcfg-valor').value)||0}));
+    const equipes=[...document.querySelectorAll('#fcfg-equipes [data-eq]')].map(b=>({nome:b.querySelector('.fcfg-eqnome').value.trim()||'Equipe',ids:[...b.querySelectorAll('.fcfg-ped:checked')].map(c=>c.value)}));
+    try{FULGET_CFG=await api('/api/dp/fulget-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({servicos,equipes})});
+      document.getElementById('ov-fulget-cfg').classList.remove('open');showToast('Equipes e valores salvos ✓');
+      // atualiza a janela de produção aberta sem perder obras/metragens
+      if(document.getElementById('ov-apont').classList.contains('open')&&APONT_MODO==='fulget'){
+        document.querySelectorAll('#apont-obras .apont-obra-row').forEach(r=>{const old=rowRate(r);const o=r.querySelector('.apont-obra-sel').value,m=r.querySelector('.apont-m2').value;
+          const div=document.createElement('div');div.innerHTML=apontRowHTML();const nr=div.firstElementChild;nr.querySelector('.apont-obra-sel').value=o;nr.querySelector('.apont-m2').value=m;r.replaceWith(nr);});
+        renderApontEquipeFulget(null);
+      }
+    }catch(e){let m=e.message||'';try{m=JSON.parse(m).erro||m;}catch{}showToast('Salvar: '+(m||'erro'));console.error(e);}
+  });
   async function abrirApontEdicao(id){
     try{const a=await api('/api/dp/apontamento/'+id);
       await abrirApont({id:a.id,obra_id:a.obra_id,data:a.data,metragem_dia_m2:a.metragem_dia_m2,valor_m2:(a.valor_m2||0)/100,equipe_ids:a.equipe_ids||[],observacoes_tecnicas:a.observacoes_tecnicas||''});
@@ -6824,6 +6902,7 @@
     const r=e.target.closest('.apont-obra-row');if(!r)return;
     if(e.target.classList.contains('apont-vass')&&e.target.checked)r.querySelector('.apont-pol').checked=false;
     if(e.target.classList.contains('apont-pol')&&e.target.checked)r.querySelector('.apont-vass').checked=false;
+    if(e.target.classList.contains('apont-srv')&&e.target.checked)r.querySelectorAll('.apont-srv').forEach(c=>{if(c!==e.target)c.checked=false;});
     apontValorProd();
   });
   document.getElementById('apont-obras').addEventListener('click',e=>{
@@ -6833,13 +6912,15 @@
     b.closest('.apont-obra-row').remove();apontValorProd();
   });
   document.getElementById('apont-add-obra').addEventListener('click',()=>{addApontRow();apontValorProd();});
-  document.getElementById('btn-apont').addEventListener('click',()=>abrirApont().catch(e=>{showToast('Erro ao abrir');console.error(e);}));
+  document.getElementById('btn-apont').addEventListener('click',()=>abrirApont(null,'concreto').catch(e=>{showToast('Erro ao abrir');console.error(e);}));
+  document.getElementById('btn-apont-fulget').addEventListener('click',()=>abrirApont(null,'fulget').catch(e=>{showToast('Erro ao abrir');console.error(e);}));
   document.getElementById('form-apont').addEventListener('submit',async e=>{
     e.preventDefault();const f=new FormData(e.target);
     const equipe_ids=[...document.querySelectorAll('#apont-equipe .apont-chip.on')].map(c=>c.dataset.cid);
     if(!equipe_ids.length){showToast('Marque ao menos 1 pedreiro');return;}
     const rows=[...document.querySelectorAll('#apont-obras .apont-obra-row')].map(r=>({obra_id:r.querySelector('.apont-obra-sel').value,m2:parseFloat(r.querySelector('.apont-m2').value)||0,rate:rowRate(r)})).filter(x=>x.obra_id&&x.m2>0);
     if(!rows.length){showToast('Adicione ao menos 1 obra com metragem');return;}
+    if(APONT_MODO==='fulget'&&rows.some(x=>!(x.rate>0))){showToast('Marque o serviço de cada obra (Fulget, Piso tátil…)');return;}
     const data=f.get('data')||isoHoje(),obs=f.get('observacoes_tecnicas')||null;
     try{
       if(apontEditId){
