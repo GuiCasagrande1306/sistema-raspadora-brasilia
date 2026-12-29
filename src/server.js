@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -18,7 +19,43 @@ app.use(express.json({ verify: (req, _res, buf) => { if (req.url.startsWith('/ap
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // upload em memória (10 MB) — PDFs e imagens de documentos
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+// tipo pela extensão quando o navegador manda genérico (PDF como application/octet-stream o bucket recusa)
+const MIME_EXT = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const mimePorNome = (nome, tipo) => {
+  const ext = String(nome || '').toLowerCase().split('.').pop();
+  return (!tipo || tipo === 'application/octet-stream' || tipo === 'binary/octet-stream') ? (MIME_EXT[ext] || tipo || 'application/octet-stream') : tipo;
+};
+const _multer = multer({
+  storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => { file.mimetype = mimePorNome(file.originalname, file.mimetype); cb(null, true); },
+});
+// Arquivo grande (> ~4 MB) não passa pela função da Vercel (corta em 4,5 MB): o navegador sobe direto
+// pro Storage (tmp/upload/...) e manda `<campo>__direto` = {path,nome,tipo}. Aqui ele vira req.file/req.files
+// como se tivesse vindo no formulário — as rotas de upload não mudam.
+function hidrataDireto(campo, multi) {
+  return async (req, _res, next) => {
+    try {
+      const ref = req.body && req.body[campo + '__direto'];
+      if (!ref || !USING_SUPABASE) return next();
+      const files = [];
+      for (const raw of [].concat(ref)) {
+        const r = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!/^tmp\/upload\/[\w-]+\/[\w.\-]+$/.test(String(r.path || ''))) { const e = new Error('arquivo inválido'); e.status = 400; throw e; }
+        const { data, error } = await supabase.storage.from(BUCKET).download(r.path);
+        if (error) throw error;
+        const buffer = Buffer.from(await data.arrayBuffer());
+        files.push({ fieldname: campo, originalname: r.nome || 'arquivo', mimetype: mimePorNome(r.nome, r.tipo), buffer, size: buffer.length });
+        supabase.storage.from(BUCKET).remove([r.path]).catch(() => {});   // temporário: a rota grava a cópia definitiva
+      }
+      if (multi) req.files = [...(req.files || []), ...files]; else req.file = req.file || files[0];
+      next();
+    } catch (e) { if (e.status) return _res.status(e.status).json({ erro: e.message }); next(e); }
+  };
+}
+const upload = {
+  single: campo => [_multer.single(campo), hidrataDireto(campo, false)],
+  array: (campo, max) => [_multer.array(campo, max), hidrataDireto(campo, true)],
+};
 
 // ---------- AUTENTICAÇÃO / ROLES ----------
 // Sem Supabase (dev/mock) a autenticação é desligada e tudo roda como ADMIN.
@@ -561,6 +598,18 @@ app.get('/api/gefip/docs', async (req, res, next) => {
   catch (e) { next(e); }
 });
 // URL assinada p/ upload DIRETO do navegador pro Storage (arquivos grandes: a Vercel limita o corpo do request a ~4,5 MB)
+app.post('/api/upload-direto', requireAuth, async (req, res, next) => {
+  try {
+    if (!USING_SUPABASE) return res.status(400).json({ erro: 'armazenamento indisponível' });
+    const tipo = mimePorNome(req.body.nome, req.body.tipo);
+    if (!Object.values(MIME_EXT).includes(tipo)) return res.status(415).json({ erro: 'só PDF ou imagem (PNG/JPG/WEBP)' });
+    const safe = String(req.body.nome || 'arquivo').replace(/[^\w.\-]+/g, '_').slice(-80) || 'arquivo';
+    const path = `tmp/upload/${randomUUID()}/${safe}`;
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (error) throw error;
+    res.json({ path, signedUrl: data.signedUrl, tipo });
+  } catch (e) { next(e); }
+});
 app.post('/api/gefip/upload-url', async (req, res, next) => {
   try {
     if (!USING_SUPABASE) return res.status(400).json({ erro: 'armazenamento indisponível' });

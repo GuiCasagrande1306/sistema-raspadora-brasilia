@@ -1180,7 +1180,7 @@
           </div>
         </form>
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v293</b></span>
+          <span style="font-size:12px;color:var(--ink-3)">Versão do app: <b id="app-versao">v294</b></span>
           <button type="button" class="btn-ghost" id="btn-forcar-update" style="font-size:12px;padding:5px 12px">↻ Atualizar agora</button>
         </div>
       </div>
@@ -2628,6 +2628,32 @@
   const hue=s=>['#6B7280','#2563EB','#F37021','#0EA5E9','#D97706','#16A34A','#7C3AED'][[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%7];
   let SESSAO=null, ROLE=null, CFG=null;
   const authHeaders=()=>SESSAO&&SESSAO.access_token?{Authorization:'Bearer '+SESSAO.access_token}:{};
+  // Upload grande: a Vercel corta o envio em ~4,5 MB. Todo formulário com arquivo > 3,5 MB (PDF/imagem) para /api/...
+  // sobe o arquivo direto pro Storage e manda só a referência (<campo>__direto); o servidor busca de lá.
+  const _fetch=window.fetch.bind(window);
+  const TIPO_EXT={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'};
+  const tipoArquivo=f=>(f.type&&f.type!=='application/octet-stream')?f.type:(TIPO_EXT[String(f.name||'').toLowerCase().split('.').pop()]||f.type||'');
+  window.fetch=async(url,init)=>{
+    const body=init&&init.body;
+    if(typeof url==='string'&&url.startsWith('/api/')&&url!=='/api/upload-direto'&&body instanceof FormData){
+      const grandes=[...body.entries()].filter(([,v])=>v instanceof File&&v.size>3.5*1024*1024&&Object.values(TIPO_EXT).includes(tipoArquivo(v)));
+      if(grandes.length){
+        const fd=new FormData();
+        for(const [k,v] of body.entries()){
+          if(!(v instanceof File&&grandes.some(([,g])=>g===v))){fd.append(k,v);continue;}
+          const tipo=tipoArquivo(v);
+          const r=await _fetch('/api/upload-direto',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({nome:v.name,tipo})});
+          if(!r.ok)return r;   // a tela mostra o erro como sempre
+          const u=await r.json();
+          const up=await _fetch(u.signedUrl,{method:'PUT',headers:{'Content-Type':u.tipo||tipo,'x-upsert':'true'},body:v});
+          if(!up.ok)return new Response(JSON.stringify({erro:'falha ao enviar o arquivo ('+up.status+')'}),{status:502,headers:{'Content-Type':'application/json'}});
+          fd.append(k+'__direto',JSON.stringify({path:u.path,nome:v.name,tipo:u.tipo||tipo}));
+        }
+        init={...init,body:fd};
+      }
+    }
+    return _fetch(url,init);
+  };
   async function api(p,o={}){
     const headers={...(o.headers||{}),...authHeaders()};
     const r=await fetch(p,{...o,headers});
